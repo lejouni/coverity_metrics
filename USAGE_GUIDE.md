@@ -382,6 +382,13 @@ credentials leave the CI runner.
 - Turn on `--cache` and let the second run reuse warmed results.
 - Add an index on `stream_defect(fixed_snapshot_element_id)` on the read
   replica if you own it.
+- Add a partial index, `CREATE INDEX ON snapshot(stream_id, id) WHERE NOT
+  deleted`, on the read replica if you own it. Since v1.2.0 the "latest
+  snapshot per stream" lookup used by every Active/Fixed-aware metric is
+  computed once per DB connection rather than once per query, but that one
+  computation is still a full aggregate over `snapshot` — this index lets
+  Postgres answer it via an index scan instead of a sequential scan, which
+  matters most on multi-TB databases with a long snapshot history.
 - Narrow with `--days` or per-project `--project`.
 
 **Multiple instances configured but only one runs**

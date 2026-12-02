@@ -42,15 +42,52 @@ class CoverityMetrics:
     #
     # Queries embed these constants via f-strings; use ``{{name}}`` for later ``.format()``
     # placeholders such as ``{project_filter}``.
-    _ACTIVE_JOIN_SQL = """
+    #
+    # ``_ACTIVE_JOIN_SQL`` used to inline the ``sn_latest`` derived table as a
+    # ``SELECT stream_id, MAX(id) ... FROM snapshot GROUP BY stream_id`` subquery
+    # directly in the SQL text. That subquery has no project filter, so Postgres
+    # re-ran a full aggregate over the *entire* ``snapshot`` table â€” on every single
+    # one of the 60+ queries that embed this constant, for every project in an
+    # export loop. For an instance with hundreds of projects that is thousands of
+    # redundant full scans of the same table, which is the dominant cost on very
+    # large (TB-scale) deployments. ``_ACTIVE_JOIN_SQL`` is now a property: it
+    # computes the stream_id -> latest non-deleted snapshot id mapping exactly once
+    # per DB connection (cached by DB signature, see ``_SN_LATEST_SQL_CACHE``) and
+    # inlines it as a literal ``VALUES`` list at the exact same textual position the
+    # subquery used to occupy. No call site or bind-parameter order changes â€”
+    # ``self._ACTIVE_JOIN_SQL`` (attribute access, no parens) still works unchanged
+    # everywhere it's embedded via f-strings/``.format()``.
+    _SN_LATEST_SQL_CACHE: dict = {}
+
+    @property
+    def _ACTIVE_JOIN_SQL(self):
+        sig = self._db_signature()
+        cache = type(self)._SN_LATEST_SQL_CACHE
+        if sig not in cache:
+            rows = self.db.execute_query_dict(
+                "SELECT stream_id, MAX(id) AS latest_snap_id "
+                "FROM snapshot WHERE NOT COALESCE(deleted, FALSE) GROUP BY stream_id"
+            ) or []
+            pairs = [
+                f"({row['stream_id']},{row['latest_snap_id']})"
+                for row in rows
+                if row.get('stream_id') is not None
+            ]
+            if pairs:
+                values_sql = f"(VALUES {', '.join(pairs)}) AS sn_latest (stream_id, latest_snap_id)"
+            else:
+                # No non-deleted snapshots at all (empty/fresh DB) - keep sn_latest a
+                # validly-typed, empty relation so the LEFT JOIN below still parses.
+                values_sql = (
+                    "(SELECT NULL::bigint AS stream_id, NULL::bigint AS latest_snap_id "
+                    "WHERE FALSE) AS sn_latest (stream_id, latest_snap_id)"
+                )
+            cache[sig] = f"""
         LEFT JOIN last_detected_snapshot lds ON lds.stream_defect_id = sd.id
-        LEFT JOIN (
-            SELECT sn2.stream_id, MAX(sn2.id) AS latest_snap_id
-            FROM snapshot sn2
-            WHERE NOT COALESCE(sn2.deleted, FALSE)
-            GROUP BY sn2.stream_id
-        ) sn_latest ON sn_latest.stream_id = se.stream_id
+        LEFT JOIN {values_sql} ON sn_latest.stream_id = se.stream_id
     """
+        return cache[sig]
+
     _ACTIVE_COND_SQL = (
         "(CASE "
         "WHEN lds.detected_snapshot_id IS NOT NULL "
@@ -1415,7 +1452,17 @@ class CoverityMetrics:
     
     def get_database_statistics(self):
         """Get database size and statistics
-        
+
+        ``total_defects`` / ``total_snapshots`` / ``total_files`` / ``total_functions``
+        are approximate row-count *estimates* from ``pg_class.reltuples`` (refreshed by
+        Postgres on ANALYZE/VACUUM) rather than exact ``COUNT(*)``. On a multi-hundred-GB
+        to multi-TB Coverity database these tables can hold hundreds of millions of rows,
+        and an exact ``COUNT(*)`` forces a full sequential/index scan that can itself take
+        minutes. The estimate is typically within a percent or two of the true count and
+        is effectively instant (a single catalog lookup). ``total_users`` / ``total_projects``
+        stay exact ``COUNT(*)`` since those tables are small regardless of DB size and need
+        the ``deleted = false`` filter, which ``reltuples`` can't express.
+
         Returns:
             dict: Database statistics
         """
@@ -1423,10 +1470,10 @@ class CoverityMetrics:
             SELECT 
                 pg_size_pretty(pg_database_size(current_database())) as db_size,
                 pg_database_size(current_database()) as db_size_bytes,
-                (SELECT count(*) FROM stream_defect) as total_defects,
-                (SELECT count(*) FROM snapshot) as total_snapshots,
-                (SELECT count(*) FROM stream_file) as total_files,
-                (SELECT count(*) FROM stream_function) as total_functions,
+                (SELECT reltuples::bigint FROM pg_class WHERE oid = 'stream_defect'::regclass) as total_defects,
+                (SELECT reltuples::bigint FROM pg_class WHERE oid = 'snapshot'::regclass) as total_snapshots,
+                (SELECT reltuples::bigint FROM pg_class WHERE oid = 'stream_file'::regclass) as total_files,
+                (SELECT reltuples::bigint FROM pg_class WHERE oid = 'stream_function'::regclass) as total_functions,
                 (SELECT count(*) FROM users WHERE deleted = false) as total_users,
                 (SELECT count(*) FROM project WHERE deleted = false) as total_projects
         """

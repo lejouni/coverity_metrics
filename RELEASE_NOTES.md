@@ -2,6 +2,23 @@
 
 ## Version History
 
+### Version 1.2.0 - 2026-12-02
+
+**Performance release for large Coverity Connect databases**
+
+#### Performance
+- Eliminated a major source of redundant database load on large (multi-hundred-GB to multi-TB) Coverity deployments: the Active/Fixed anchoring lookup used by every metric query was recomputed from scratch — a full scan/aggregate over the entire `snapshot` table — on every single query call, repeated once per project during multi-project exports and dashboards. It's now computed exactly once per database connection and reused everywhere, with no change to the Active/Fixed/Dismissed counts themselves. This was the dominant cost behind multi-hour `coverity-export` runs against very large databases with many projects.
+- `get_database_statistics()` switched its largest-table row counts (`stream_defect`, `snapshot`, `stream_file`, `stream_function`) from exact `COUNT(*)` to fast Postgres catalog estimates (`pg_class.reltuples`), removing a full-table-scan cost from every dashboard/export run. The dashboard's "Total Snapshots" card is now labeled "Total Snapshots (est.)" accordingly.
+
+#### Usability
+- Dashboard tables for deployments with hundreds or thousands of streams (e.g. "Codebase Metrics by Stream", "Defect Density") no longer turn the page into an unreadably long scroll. Large tables now show a filter box and a "Show all / Show first N" toggle; all rows remain in the page and sortable, only the default visible count changes. The threshold is configurable via the new `--table-row-cap` flag (default 50; `0` shows every row always).
+
+#### Dependencies
+- Dropped `plotly` as a declared/bundled dependency — it was never imported anywhere in the codebase (all charting is `Plotly.js` via CDN, client-side) and was being force-bundled into every standalone binary for no reason. Bumped `pg8000`, `pandas`, `python-dateutil`, and `tqdm` to their latest published versions; `jinja2` was already current.
+
+#### Documentation
+- `USAGE_GUIDE.md`'s "Slow queries" section now also recommends an index for read-replica owners that complements this release's query change.
+
 ### Version 1.1.12 - 2026-10-23
 
 **Release Update**

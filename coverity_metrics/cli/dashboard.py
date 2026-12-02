@@ -11,6 +11,7 @@ import glob
 import logging
 import json
 import time
+import functools
 from datetime import date, datetime
 from pathlib import Path
 from jinja2 import Environment, FileSystemLoader
@@ -408,7 +409,7 @@ def _resolve_dashboard_config(config_file):
 
 def generate_html_dashboard(output_file="output/dashboard.html", project_name=None, 
                            instance_name=None, metrics_instance=None, cache=None, use_cache=True, days=90,
-                           has_aggregated_dashboard=True, has_instance_dashboard=True):
+                           has_aggregated_dashboard=True, has_instance_dashboard=True, table_row_cap=50):
     """Generate HTML dashboard with all metrics
     
     Args:
@@ -421,6 +422,9 @@ def generate_html_dashboard(output_file="output/dashboard.html", project_name=No
         days: Number of days for trend analysis (default: 90)
         has_aggregated_dashboard: Whether an aggregated dashboard was generated (controls Back button)
         has_instance_dashboard: Whether an instance-level dashboard.html exists (controls Show All button)
+        table_row_cap: Row count above which large per-stream/per-project tables get a
+            filter box and "Show all / Show first N" toggle instead of rendering every
+            row by default (default: 50). 0 disables capping entirely.
     """
     tqdm.write("\nGenerating Coverity Metrics HTML Dashboard...")
     if instance_name:
@@ -668,6 +672,7 @@ def generate_html_dashboard(output_file="output/dashboard.html", project_name=No
         current_project=project_name,
         current_instance=instance_name,
         all_projects=projects_list,
+        table_row_cap=table_row_cap,
         # Performance metrics
         db_stats=db_stats,
         instance_info=instance_info,
@@ -1632,6 +1637,13 @@ def main():
                             'Combine with --project A,B,... to scope the instance dashboard to selected projects. '
                             'Not valid with a single --project value.')
 
+    parser.add_argument('--table-row-cap', type=int, default=50,
+                       help='Large dashboard tables (e.g. per-stream metrics) show a filter box and '
+                            '"Show all / Show first N" toggle once they exceed this many rows, instead of '
+                            'rendering every row by default. All rows stay in the page and remain sortable; '
+                            'this only controls the default visible count (default: 50). Set to 0 to always '
+                            'show every row.')
+
     parser.add_argument('--version', action='store_true',
                        help='Print version and exit')
 
@@ -1644,6 +1656,12 @@ def main():
         except Exception:
             print("coverity-dashboard version: unknown")
         return
+
+    # Pre-bind --table-row-cap into every generate_html_dashboard(...) call below
+    # (there are ~25 call sites across the ZIP/DB/single/multi-instance branches)
+    # without threading a new argument through each one individually.
+    global generate_html_dashboard
+    generate_html_dashboard = functools.partial(generate_html_dashboard, table_row_cap=args.table_row_cap)
 
     # Normalize --project to a list (split comma-separated input)
     if args.project:

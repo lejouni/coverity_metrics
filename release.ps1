@@ -55,7 +55,7 @@
 
 .EXAMPLE
   # Set an explicit version
-  ./release.ps1 -NewVersion 1.1.0
+  ./release.ps1 -NewVersion 1.2.0
 
 .EXAMPLE
   # Preview all steps without executing anything

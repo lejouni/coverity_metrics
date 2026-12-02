@@ -514,7 +514,6 @@ Create `config.json` in your working directory:
   - pg8000
   - pandas
   - jinja2
-  - plotly
   - tqdm
   - and others (see pyproject.toml)
 

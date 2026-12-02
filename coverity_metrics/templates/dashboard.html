@@ -1237,7 +1237,7 @@
                     <div class="value" style="font-size: 2rem;">{{ db_stats.db_size }}</div>
                 </div>
                 <div class="summary-card">
-                    <div class="label">Total Snapshots</div>
+                    <div class="label">Total Snapshots (est.)</div>
                     <div class="value">{{ db_stats.total_snapshots }}</div>
                 </div>
                 <div class="summary-card">
@@ -2874,6 +2874,10 @@
                 const detail = detailRowByOwner.get(row);
                 if (detail) tbody.appendChild(detail);
             });
+
+            // Sorting reorders rows in the DOM, so re-apply any active row cap /
+            // filter (see makeAllTablesRowCapped below) against the new order.
+            applyRowVisibility(table);
         }
 
         // Detect data type of a column from its first non-empty data rows.
@@ -2921,9 +2925,99 @@
             document.querySelectorAll('table.data-table, table.leaderboard-table').forEach(makeTableSortable);
         }
 
+        // Row-capping + filter for very large tables. A project (or instance) with
+        // hundreds/thousands of streams produces one table row per stream for
+        // metrics like "Codebase Metrics by Stream" or "Defect Density", which
+        // without this would render every row straight into the page and make it
+        // extremely long to scroll. All rows stay in the HTML (nothing is removed
+        // from the export/DOM) - this only controls which ones are visible by
+        // default, with a search box to find a specific stream and a toggle to
+        // reveal everything.
+        // Configurable via --table-row-cap (default 50); 0 disables capping entirely
+        // (every row always visible, no toolbar). See setup_row_capping's early-out below.
+        const ROW_CAP_THRESHOLD = {{ table_row_cap|default(50) }};
+        const tableRowCapState = new Map(); // table.id -> { capped: bool, filterText: string, total: int }
+
+        function dataRows(table) {
+            return Array.from(table.querySelectorAll('tbody tr')).filter(row => !row.hasAttribute('data-detail-row'));
+        }
+
+        function applyRowVisibility(table) {
+            const state = table && table.id ? tableRowCapState.get(table.id) : null;
+            if (!state) return; // table is below the cap threshold - nothing to do
+            const rows = dataRows(table);
+            const filter = state.filterText.trim().toLowerCase();
+            let shown = 0;
+            rows.forEach(row => {
+                const matches = !filter || row.textContent.toLowerCase().includes(filter);
+                const visible = matches && (filter ? true : (!state.capped || shown < ROW_CAP_THRESHOLD));
+                row.style.display = visible ? '' : 'none';
+                if (visible) shown++;
+            });
+            const countEl = document.getElementById(table.id + '-row-count');
+            if (countEl) {
+                if (filter) {
+                    countEl.textContent = 'Showing ' + shown + ' of ' + state.total + ' matching rows';
+                } else if (state.capped) {
+                    countEl.textContent = 'Showing first ' + Math.min(ROW_CAP_THRESHOLD, state.total) + ' of ' + state.total + ' rows';
+                } else {
+                    countEl.textContent = 'Showing all ' + state.total + ' rows';
+                }
+            }
+        }
+
+        // Add a search box + "Show all / Show first N" toggle above any table
+        // whose body has more rows than ROW_CAP_THRESHOLD.
+        function setupRowCapping(table) {
+            if (ROW_CAP_THRESHOLD <= 0) return; // capping disabled via --table-row-cap 0
+            const rows = dataRows(table);
+            if (rows.length <= ROW_CAP_THRESHOLD || !table.id) return;
+
+            tableRowCapState.set(table.id, { capped: true, filterText: '', total: rows.length });
+
+            const toolbar = document.createElement('div');
+            toolbar.className = 'table-cap-toolbar';
+            const toggleBtn = document.createElement('button');
+            toggleBtn.type = 'button';
+            toggleBtn.className = 'table-cap-toggle';
+            toggleBtn.textContent = 'Show all ' + rows.length;
+            const input = document.createElement('input');
+            input.type = 'search';
+            input.className = 'table-filter-input';
+            input.placeholder = 'Filter rows (e.g. stream name)…';
+            input.setAttribute('aria-label', 'Filter table rows');
+            const countSpan = document.createElement('span');
+            countSpan.className = 'table-cap-count';
+            countSpan.id = table.id + '-row-count';
+            toolbar.appendChild(input);
+            toolbar.appendChild(toggleBtn);
+            toolbar.appendChild(countSpan);
+            table.parentNode.insertBefore(toolbar, table);
+
+            input.addEventListener('input', function() {
+                tableRowCapState.get(table.id).filterText = this.value;
+                applyRowVisibility(table);
+            });
+            toggleBtn.addEventListener('click', function() {
+                const state = tableRowCapState.get(table.id);
+                state.capped = !state.capped;
+                toggleBtn.textContent = state.capped ? ('Show all ' + state.total) : ('Show first ' + ROW_CAP_THRESHOLD);
+                applyRowVisibility(table);
+            });
+
+            applyRowVisibility(table);
+        }
+
+        function makeAllTablesRowCapped() {
+            document.querySelectorAll('table.data-table, table.leaderboard-table').forEach(setupRowCapping);
+        }
+
         // Run once after the DOM (and inline pivot-table builders) settle.
         document.addEventListener('DOMContentLoaded', function() {
-            setTimeout(makeAllTablesSortable, 0);
+            setTimeout(function() {
+                makeAllTablesSortable();
+                makeAllTablesRowCapped();
+            }, 0);
         });
 
         // Project filter functionality with datalist

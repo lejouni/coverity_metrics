@@ -30,6 +30,13 @@ including quarter-over-quarter trend reports that run entirely offline.
 | Anonymized delivery | `coverity-export --anonymize` | Replaces real project / stream names with `project_NNN` ids |
 | Caching | `coverity-dashboard --cache` | 90 %+ speed-up on repeat runs against large deployments |
 
+Since v1.2.0, the Active/Fixed anchoring queries used across every metric no
+longer re-scan the full `snapshot` table on every call — see
+[CHANGELOG.md](https://github.com/lejouni/coverity_metrics/blob/main/CHANGELOG.md)
+for details. This matters most on multi-hundred-GB to multi-TB Coverity
+Connect databases with hundreds of projects, where exports could previously
+run for hours.
+
 Dashboard tabs cover **Overview**, **Code Quality**, **Performance &
 Analytics**, **Trends & Progress** (with technical-debt estimation),
 **Leaderboards**, **OWASP Top 10 2025**, **CWE Top 25 2025**, and — in
@@ -86,7 +93,7 @@ target host.
 
 - **Python ≥ 3.10** (transitive requirement from `pandas ≥ 3.0`)
 - Runtime deps installed automatically: `pg8000`, `pandas`,
-  `python-dateutil`, `jinja2`, `plotly`, `tqdm`
+  `python-dateutil`, `jinja2`, `tqdm`
 
 ## Configuration
 
@@ -226,6 +233,7 @@ Auto-detects multi-instance from `config.json`.
 | `--days` | `-d` | int | `365` | Trend window in days |
 | `--track-progress` |  | flag | False | Progress tracking / resumable ops |
 | `--resume` |  | string | None | Resume an interrupted session by id |
+| `--table-row-cap` |  | int | `50` | Large per-stream/per-project tables show a filter box + "Show all / Show first N" toggle above this row count; all rows stay sortable. `0` disables capping (always show every row) |
 | `--version` |  | flag | False | Print version and exit |
 
 Detailed caching / performance tuning is in

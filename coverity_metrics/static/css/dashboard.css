@@ -296,6 +296,57 @@ header .timestamp {
     border-bottom: none;
 }
 
+/* Large-table controls, inserted by JS above any table whose body has more
+   rows than the row-cap threshold (e.g. a project with hundreds/thousands
+   of streams). All rows stay in the HTML/export - this only limits what's
+   visible by default so the page doesn't become unreadably long. */
+.table-cap-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+    margin-top: 1rem;
+}
+
+.table-filter-input {
+    flex: 1;
+    min-width: 200px;
+    max-width: 320px;
+    padding: 0.5rem 0.75rem;
+    border: 2px solid #ddd;
+    border-radius: var(--border-radius);
+    font-size: 0.9rem;
+}
+
+.table-filter-input:focus {
+    outline: none;
+    border-color: var(--secondary-color);
+    box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.1);
+}
+
+.table-cap-toggle {
+    padding: 0.5rem 1rem;
+    border: 2px solid var(--secondary-color);
+    border-radius: var(--border-radius);
+    background: white;
+    color: var(--secondary-color);
+    font-weight: 600;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: all 0.2s;
+    white-space: nowrap;
+}
+
+.table-cap-toggle:hover {
+    background: var(--secondary-color);
+    color: white;
+}
+
+.table-cap-count {
+    font-size: 0.85rem;
+    color: #666;
+}
+
 /* Severity Badges */
 .severity-badge {
     display: inline-block;
@@ -445,6 +496,10 @@ footer {
     .data-table th,
     .data-table td {
         padding: 0.5rem;
+    }
+
+    .table-filter-input {
+        max-width: 100%;
     }
 }
 

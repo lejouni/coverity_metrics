@@ -748,8 +748,8 @@
                     <div style="margin-top: 0.5rem; font-size: 0.85rem; opacity: 0.8;">Across all instances</div>
                 </div>
                 <div class="summary-card">
-                    <div class="label">Total Snapshots
-                        <span class="info-icon">ℹ<span class="tooltip tooltip-top">Total number of analysis snapshots stored across all instances. Each snapshot represents a code analysis run.</span></span>
+                    <div class="label">Total Snapshots (est.)
+                        <span class="info-icon">ℹ<span class="tooltip tooltip-top">Estimated number of analysis snapshots stored across all instances (from Postgres catalog statistics, not an exact count). Each snapshot represents a code analysis run.</span></span>
                     </div>
                     <div class="value">{{ database_statistics.total_snapshots }}</div>
                     <div style="margin-top: 0.5rem; font-size: 0.85rem; opacity: 0.8;">All instances combined</div>
@@ -845,7 +845,7 @@
                     <tr>
                         <th>Instance</th>
                         <th>Database Size</th>
-                        <th>Total Snapshots</th>
+                        <th>Total Snapshots (est.)</th>
                         <th>Total Commits</th>
                         <th>Avg Commit Time</th>
                     </tr>

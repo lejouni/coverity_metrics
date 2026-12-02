@@ -24,12 +24,11 @@ hiddenimports = [
 ]
 # __main__.py dispatches via importlib.import_module(); pull every subpackage in.
 hiddenimports += collect_submodules('coverity_metrics')
-hiddenimports += collect_submodules('plotly')
 hiddenimports += collect_submodules('pg8000')
 
 # Trim GUI toolkits + notebook stack we never use (~40 MB savings).
-# matplotlib / PIL / seaborn / openpyxl are also excluded — pandas / plotly
-# will optionally import them if installed, but this project never renders
+# matplotlib / PIL / seaborn / openpyxl are also excluded — pandas will
+# optionally import them if installed, but this project never renders
 # PNGs or writes .xlsx. Excluding here keeps the binary lean even if the
 # build venv accidentally pulls them in as transitives.
 # sqlite3 / _sqlite3: pandas.io.sql transitively imports stdlib sqlite3 →
@@ -47,7 +46,7 @@ hiddenimports += collect_submodules('pg8000')
 # readline / _curses / _curses_panel: only bundled on Linux, pulled in by
 # _pyrepl (Python 3.14's REPL) and CPython's inspect/pdb chain. Links to
 # libtinfo.so.6 / libncurses.so.6 via libreadline. We never invoke a REPL.
-# _uuid: pandas / pg8000 / plotly all import stdlib uuid, which does a
+# _uuid: pandas / pg8000 both import stdlib uuid, which does a
 # top-level `try: import _uuid`. The C extension is a mild speed-up for
 # uuid.uuid1() only; uuid.uuid4() (which every caller in the chain uses)
 # is pure Python and unaffected. Excluding _uuid drops libuuid.so.1 on
