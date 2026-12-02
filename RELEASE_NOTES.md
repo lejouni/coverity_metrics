@@ -16,6 +16,9 @@
 #### Dependencies
 - Dropped `plotly` as a declared/bundled dependency — it was never imported anywhere in the codebase (all charting is `Plotly.js` via CDN, client-side) and was being force-bundled into every standalone binary for no reason. Bumped `pg8000`, `pandas`, `python-dateutil`, and `tqdm` to their latest published versions; `jinja2` was already current.
 
+#### CI / Build
+- Fixed the Linux binary build pipeline, which started failing with a 404 downloading zlib: zlib released version 1.4 (with CVE fixes over 1.3.2), and zlib.net only hosts the *current* release's tarball at the pinned download URL. Bumped the build's pinned `ZLIB_VER` from `1.3.2` to `1.4`.
+
 #### Documentation
 - `USAGE_GUIDE.md`'s "Slow queries" section now also recommends an index for read-replica owners that complements this release's query change.
 

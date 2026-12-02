@@ -40,7 +40,7 @@ Subcommands: `dashboard`, `export`, `report` (see `--help` on each).
   `coverity-metrics-linux-<version>` is built on Ubuntu 26.04 (glibc 2.38)
   for the newest security posture; the
   `coverity-metrics-linux-glibc2.35-<version>` variant is built on
-  Ubuntu 22.04 (glibc 2.35). Both source-build OpenSSL 3.5.7 + zlib 1.3.2
+  Ubuntu 22.04 (glibc 2.35). Both source-build OpenSSL 3.5.7 + zlib 1.4
   and prepend them to `LD_LIBRARY_PATH` so PyInstaller bundles the fresh
   versions. Hosts on glibc < 2.35 (RHEL/Rocky/Alma 8 → 2.28,
   RHEL/Rocky/Alma 9 → 2.34, Amazon Linux 2023 → 2.34, RHEL 7 → 2.17) are
